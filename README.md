@@ -9,15 +9,17 @@ ingest/aggregation/WebSocket work starts under its own spec + plan.
 
 ## Run locally
 
+Note: this machine has a parent `go.work` workspace file that excludes this repo; prefix Go commands with `GOWORK=off`.
+
 ```bash
-go run .
+GOWORK=off go run .
 curl http://localhost:8080/healthz
 ```
 
 ## Test
 
 ```bash
-go test ./...
+GOWORK=off go test ./...
 ```
 
 ## Deploy
