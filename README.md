@@ -24,4 +24,7 @@ GOWORK=off go test ./...
 
 ## Deploy
 
-Deployed to Fly.io on push to `main`.
+Deployed to Render (free tier) via the `render.yaml` Blueprint, auto-deploying
+on push to `main` once the Render service is connected to this GitHub repo.
+Note: free-tier services sleep after 15 minutes idle and wake on the next
+request, so the first hit after a while may be slow.
