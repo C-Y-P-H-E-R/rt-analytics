@@ -20,7 +20,7 @@ func wsHandler(hub *Hub) http.HandlerFunc {
 		}
 		defer conn.CloseNow()
 
-		ctx := r.Context()
+		ctx := conn.CloseRead(r.Context())
 		sub := hub.Subscribe()
 		defer hub.Unsubscribe(sub)
 
