@@ -11,8 +11,15 @@ func healthHandler(w http.ResponseWriter, r *http.Request) {
 }
 
 func newServer() http.Handler {
+	hub := NewHub()
+	go hub.Run()
+
+	limiter := newRateLimiter()
+
 	mux := http.NewServeMux()
 	mux.HandleFunc("/healthz", healthHandler)
+	mux.Handle("/events", corsMiddleware(eventsHandler(hub, limiter)))
+	mux.Handle("/ws", corsMiddleware(wsHandler(hub)))
 	return mux
 }
 
