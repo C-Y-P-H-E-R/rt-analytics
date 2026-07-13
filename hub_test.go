@@ -87,3 +87,28 @@ func TestPruneActiveDropsOldTimestamps(t *testing.T) {
 		t.Fatalf("expected 2 timestamps within the active window, got %d", len(got))
 	}
 }
+
+func TestHubBroadcastsIndependentSnapshotsToMultipleSubscribers(t *testing.T) {
+	h := NewHub()
+	go h.Run()
+
+	subA := h.Subscribe()
+	<-subA // initial snapshot
+	subB := h.Subscribe()
+	<-subB // initial snapshot
+
+	h.PushEvent(Event{Path: "/", Timestamp: time.Now()})
+
+	snapA := <-subA
+	snapB := <-subB
+
+	if snapA.TotalToday != 1 || snapB.TotalToday != 1 {
+		t.Fatalf("expected both subscribers to see TotalToday=1, got A=%d B=%d", snapA.TotalToday, snapB.TotalToday)
+	}
+
+	// Mutating one subscriber's received map must not affect the other's.
+	snapA.ByPath["/injected"] = 999
+	if _, ok := snapB.ByPath["/injected"]; ok {
+		t.Fatal("expected snapshots handed to different subscribers to be independent copies, but mutation leaked across subscribers")
+	}
+}

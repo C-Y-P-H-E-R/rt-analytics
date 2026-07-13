@@ -59,10 +59,9 @@ func (h *Hub) Run() {
 	}
 
 	broadcast := func() {
-		snap := buildSnapshot(totalToday, byPath, recent, active)
 		for c := range clients {
 			select {
-			case c <- snap:
+			case c <- buildSnapshot(totalToday, byPath, recent, active):
 			default:
 			}
 		}
@@ -104,7 +103,7 @@ func (h *Hub) PushEvent(e Event) {
 }
 
 func (h *Hub) Subscribe() chan Snapshot {
-	c := make(chan Snapshot, 1)
+	c := make(chan Snapshot, 32)
 	h.subscribe <- c
 	return c
 }
