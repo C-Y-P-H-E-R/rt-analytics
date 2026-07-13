@@ -127,3 +127,44 @@ func TestRateLimiterEvictsStaleEntries(t *testing.T) {
 		t.Fatal("expected stale bucket to be evicted after cleanup interval elapsed")
 	}
 }
+
+func TestEventsHandlerRejectsOversizedBody(t *testing.T) {
+	hub := NewHub()
+	go hub.Run()
+	limiter := newRateLimiter()
+	handler := eventsHandler(hub, limiter)
+
+	oversized := make([]byte, maxBodyBytes+1024)
+	for i := range oversized {
+		oversized[i] = 'a'
+	}
+	req := httptest.NewRequest(http.MethodPost, "/events", bytes.NewReader(oversized))
+	rec := httptest.NewRecorder()
+
+	handler(rec, req)
+
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400 for oversized body, got %d", rec.Code)
+	}
+}
+
+func TestEventsHandlerRejectsOverlongPath(t *testing.T) {
+	hub := NewHub()
+	go hub.Run()
+	limiter := newRateLimiter()
+	handler := eventsHandler(hub, limiter)
+
+	longPath := make([]byte, maxPathLen+1)
+	for i := range longPath {
+		longPath[i] = 'a'
+	}
+	body, _ := json.Marshal(map[string]string{"path": string(longPath)})
+	req := httptest.NewRequest(http.MethodPost, "/events", bytes.NewReader(body))
+	rec := httptest.NewRecorder()
+
+	handler(rec, req)
+
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400 for overlong path, got %d", rec.Code)
+	}
+}

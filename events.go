@@ -20,6 +20,8 @@ const (
 	rateLimitBurst     = 20
 	bucketTTL          = 5 * time.Minute
 	cleanupInterval    = 1 * time.Minute
+	maxBodyBytes       = 4 << 10
+	maxPathLen         = 512
 )
 
 type bucket struct {
@@ -87,6 +89,8 @@ func eventsHandler(hub *Hub, limiter *rateLimiter) http.HandlerFunc {
 			return
 		}
 
+		r.Body = http.MaxBytesReader(w, r.Body, maxBodyBytes)
+
 		var payload eventPayload
 		if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
 			http.Error(w, "invalid body", http.StatusBadRequest)
@@ -94,6 +98,10 @@ func eventsHandler(hub *Hub, limiter *rateLimiter) http.HandlerFunc {
 		}
 		if payload.Path == "" {
 			http.Error(w, "path is required", http.StatusBadRequest)
+			return
+		}
+		if len(payload.Path) > maxPathLen {
+			http.Error(w, "path too long", http.StatusBadRequest)
 			return
 		}
 		if payload.Timestamp.IsZero() {

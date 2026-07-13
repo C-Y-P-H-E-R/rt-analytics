@@ -3,6 +3,7 @@ package main
 import (
 	"log"
 	"net/http"
+	"time"
 )
 
 func healthHandler(w http.ResponseWriter, r *http.Request) {
@@ -24,8 +25,15 @@ func newServer() http.Handler {
 }
 
 func main() {
+	server := &http.Server{
+		Addr:              ":8080",
+		Handler:           newServer(),
+		ReadHeaderTimeout: 5 * time.Second,
+		IdleTimeout:       120 * time.Second,
+	}
+
 	log.Println("rt-analytics listening on :8080")
-	if err := http.ListenAndServe(":8080", newServer()); err != nil {
+	if err := server.ListenAndServe(); err != nil {
 		log.Fatal(err)
 	}
 }
