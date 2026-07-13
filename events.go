@@ -110,6 +110,11 @@ func eventsHandler(hub *Hub, limiter *rateLimiter) http.HandlerFunc {
 	}
 }
 
+// Trusts only the last X-Forwarded-For entry, which is safe as long as this
+// service is reachable only via Render's edge — Render appends the real
+// client IP as the final hop and never clears a client-supplied header, so
+// anything left of that entry is attacker-controlled. Re-verify this
+// assumption if the service is ever exposed through a different proxy/LB.
 func clientIP(r *http.Request) string {
 	if fwd := r.Header.Get("X-Forwarded-For"); fwd != "" {
 		parts := strings.Split(fwd, ",")
