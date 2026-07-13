@@ -2,7 +2,9 @@ package main
 
 import (
 	"encoding/json"
+	"net"
 	"net/http"
+	"strings"
 	"sync"
 	"time"
 )
@@ -16,6 +18,8 @@ type eventPayload struct {
 const (
 	rateLimitPerSecond = 10
 	rateLimitBurst     = 20
+	bucketTTL          = 5 * time.Minute
+	cleanupInterval    = 1 * time.Minute
 )
 
 type bucket struct {
@@ -24,12 +28,16 @@ type bucket struct {
 }
 
 type rateLimiter struct {
-	mu      sync.Mutex
-	buckets map[string]*bucket
+	mu          sync.Mutex
+	buckets     map[string]*bucket
+	lastCleanup time.Time
 }
 
 func newRateLimiter() *rateLimiter {
-	return &rateLimiter{buckets: make(map[string]*bucket)}
+	return &rateLimiter{
+		buckets:     make(map[string]*bucket),
+		lastCleanup: time.Now(),
+	}
 }
 
 func (rl *rateLimiter) allow(key string) bool {
@@ -37,6 +45,16 @@ func (rl *rateLimiter) allow(key string) bool {
 	defer rl.mu.Unlock()
 
 	now := time.Now()
+
+	if now.Sub(rl.lastCleanup) > cleanupInterval {
+		for k, b := range rl.buckets {
+			if now.Sub(b.lastSeen) > bucketTTL {
+				delete(rl.buckets, k)
+			}
+		}
+		rl.lastCleanup = now
+	}
+
 	b, ok := rl.buckets[key]
 	if !ok {
 		b = &bucket{tokens: rateLimitBurst, lastSeen: now}
@@ -94,7 +112,15 @@ func eventsHandler(hub *Hub, limiter *rateLimiter) http.HandlerFunc {
 
 func clientIP(r *http.Request) string {
 	if fwd := r.Header.Get("X-Forwarded-For"); fwd != "" {
-		return fwd
+		parts := strings.Split(fwd, ",")
+		last := strings.TrimSpace(parts[len(parts)-1])
+		if last != "" {
+			return last
+		}
 	}
-	return r.RemoteAddr
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		return r.RemoteAddr
+	}
+	return host
 }

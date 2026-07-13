@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 )
 
 func TestEventsHandlerAcceptsValidPost(t *testing.T) {
@@ -91,5 +92,38 @@ func TestEventsHandlerRateLimitsBurst(t *testing.T) {
 
 	if !rejected {
 		t.Fatal("expected rate limit to trip within burst+5 requests")
+	}
+}
+
+func TestClientIPUsesLastForwardedForEntry(t *testing.T) {
+	req := httptest.NewRequest(http.MethodPost, "/events", nil)
+	req.Header.Set("X-Forwarded-For", "203.0.113.5, 198.51.100.9")
+	req.RemoteAddr = "127.0.0.1:9999"
+
+	got := clientIP(req)
+	if got != "198.51.100.9" {
+		t.Fatalf("expected last XFF entry as trusted client IP, got %q", got)
+	}
+}
+
+func TestClientIPFallsBackToRemoteAddrWithoutPort(t *testing.T) {
+	req := httptest.NewRequest(http.MethodPost, "/events", nil)
+	req.RemoteAddr = "203.0.113.1:54321"
+
+	got := clientIP(req)
+	if got != "203.0.113.1" {
+		t.Fatalf("expected RemoteAddr host without port, got %q", got)
+	}
+}
+
+func TestRateLimiterEvictsStaleEntries(t *testing.T) {
+	rl := newRateLimiter()
+	rl.buckets["stale-key"] = &bucket{tokens: 5, lastSeen: time.Now().Add(-10 * time.Minute)}
+	rl.lastCleanup = time.Now().Add(-2 * time.Minute)
+
+	rl.allow("fresh-key")
+
+	if _, exists := rl.buckets["stale-key"]; exists {
+		t.Fatal("expected stale bucket to be evicted after cleanup interval elapsed")
 	}
 }
