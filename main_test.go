@@ -54,3 +54,13 @@ func TestServerOmitsCORSForDisallowedOrigin(t *testing.T) {
 		t.Fatalf("expected no CORS header for disallowed origin, got %q", got)
 	}
 }
+
+func TestHealthzHasCORS(t *testing.T) {
+	req := httptest.NewRequest("GET", "/healthz", nil)
+	req.Header.Set("Origin", "https://portfolio-site-gold-alpha.vercel.app")
+	rec := httptest.NewRecorder()
+	newServer().ServeHTTP(rec, req)
+	if got := rec.Header().Get("Access-Control-Allow-Origin"); got != "https://portfolio-site-gold-alpha.vercel.app" {
+		t.Fatalf("expected CORS header to echo allowed origin on /healthz, got %q", got)
+	}
+}

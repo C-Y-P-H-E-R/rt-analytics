@@ -18,7 +18,7 @@ func newServer() http.Handler {
 	limiter := newRateLimiter()
 
 	mux := http.NewServeMux()
-	mux.HandleFunc("/healthz", healthHandler)
+	mux.Handle("/healthz", corsMiddleware(http.HandlerFunc(healthHandler)))
 	mux.Handle("/events", corsMiddleware(eventsHandler(hub, limiter)))
 	mux.Handle("/ws", corsMiddleware(wsHandler(hub)))
 	return mux
